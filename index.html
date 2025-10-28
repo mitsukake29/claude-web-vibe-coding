@@ -202,8 +202,61 @@
 
         let keyPressCount = 0;
 
+        // キーごとの音階マッピング（ドレミファソラシド）
+        const keyToNote = {
+            // アルファベットキー - ピアノの音階
+            'a': 261.63,  // ド (C4)
+            'b': 277.18,  // ド# (C#4)
+            'c': 293.66,  // レ (D4)
+            'd': 311.13,  // レ# (D#4)
+            'e': 329.63,  // ミ (E4)
+            'f': 349.23,  // ファ (F4)
+            'g': 369.99,  // ファ# (F#4)
+            'h': 392.00,  // ソ (G4)
+            'i': 415.30,  // ソ# (G#4)
+            'j': 440.00,  // ラ (A4)
+            'k': 466.16,  // ラ# (A#4)
+            'l': 493.88,  // シ (B4)
+            'm': 523.25,  // ド (C5)
+            'n': 554.37,  // ド# (C#5)
+            'o': 587.33,  // レ (D5)
+            'p': 622.25,  // レ# (D#5)
+            'q': 659.25,  // ミ (E5)
+            'r': 698.46,  // ファ (F5)
+            's': 739.99,  // ファ# (F#5)
+            't': 783.99,  // ソ (G5)
+            'u': 830.61,  // ソ# (G#5)
+            'v': 880.00,  // ラ (A5)
+            'w': 932.33,  // ラ# (A#5)
+            'x': 987.77,  // シ (B5)
+            'y': 1046.50, // ド (C6)
+            'z': 1108.73, // ド# (C#6)
+
+            // 数字キー - 低い音
+            '0': 130.81,  // ド (C3)
+            '1': 146.83,  // レ (D3)
+            '2': 164.81,  // ミ (E3)
+            '3': 174.61,  // ファ (F3)
+            '4': 196.00,  // ソ (G3)
+            '5': 220.00,  // ラ (A3)
+            '6': 246.94,  // シ (B3)
+            '7': 261.63,  // ド (C4)
+            '8': 293.66,  // レ (D4)
+            '9': 329.63   // ミ (E4)
+        };
+
+        // キーの種類によって音色を変える
+        const keyToWaveType = {
+            // アルファベット - 柔らかい音
+            'default': 'sine',
+            // 数字 - 明るい音
+            'number': 'triangle',
+            // スペース/Enter - 特別な音
+            'special': 'square'
+        };
+
         // 効果音を生成する関数
-        function playSound(frequency, duration = 0.3) {
+        function playSound(frequency, duration = 0.3, waveType = 'sine') {
             const oscillator = audioContext.createOscillator();
             const gainNode = audioContext.createGain();
 
@@ -211,7 +264,7 @@
             gainNode.connect(audioContext.destination);
 
             oscillator.frequency.value = frequency;
-            oscillator.type = 'sine';
+            oscillator.type = waveType;
 
             gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
             gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + duration);
@@ -220,10 +273,36 @@
             oscillator.stop(audioContext.currentTime + duration);
         }
 
-        // ランダムな音階を生成
-        function getRandomNote() {
+        // キーに対応する音を取得
+        function getNoteForKey(key) {
+            const lowerKey = key.toLowerCase();
+
+            // キーマッピングにある場合はその音を返す
+            if (keyToNote[lowerKey]) {
+                return keyToNote[lowerKey];
+            }
+
+            // それ以外はランダムな音階
             const notes = [261.63, 293.66, 329.63, 349.23, 392.00, 440.00, 493.88, 523.25];
             return notes[Math.floor(Math.random() * notes.length)];
+        }
+
+        // キーに対応する波形を取得
+        function getWaveTypeForKey(key) {
+            const lowerKey = key.toLowerCase();
+
+            // 数字キー
+            if (lowerKey >= '0' && lowerKey <= '9') {
+                return 'triangle';
+            }
+
+            // スペースやEnter
+            if (key === ' ' || key === 'Enter') {
+                return 'square';
+            }
+
+            // デフォルト（アルファベット）
+            return 'sine';
         }
 
         // カラフルな背景変更
@@ -306,8 +385,10 @@
             const x = Math.random() * (window.innerWidth - 100);
             const y = Math.random() * (window.innerHeight - 100);
 
-            // 効果音を再生
-            playSound(getRandomNote(), 0.3);
+            // キーに対応する音と波形を取得して再生
+            const note = getNoteForKey(e.key);
+            const waveType = getWaveTypeForKey(e.key);
+            playSound(note, 0.3, waveType);
 
             // 視覚効果を追加
             createShape(x, y);
@@ -334,7 +415,13 @@
                 audioContext.resume();
             }
 
-            playSound(getRandomNote(), 0.3);
+            // ランダムなキーを選んでその音を再生
+            const randomKeys = Object.keys(keyToNote);
+            const randomKey = randomKeys[Math.floor(Math.random() * randomKeys.length)];
+            const note = keyToNote[randomKey];
+            const waveType = getWaveTypeForKey(randomKey);
+
+            playSound(note, 0.3, waveType);
             createShape(e.clientX, e.clientY);
             createColorSplash(e.clientX, e.clientY);
             showCharacter(emojis[Math.floor(Math.random() * emojis.length)]);
