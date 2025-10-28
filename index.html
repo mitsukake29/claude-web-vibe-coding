@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>赤ちゃんキーボードゲーム 🎵</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            overflow: hidden;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        #title {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 3em;
+            color: white;
+            text-shadow: 3px 3px 6px rgba(0,0,0,0.3);
+            z-index: 100;
+            animation: bounce 2s ease-in-out infinite;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateX(-50%) translateY(0); }
+            50% { transform: translateX(-50%) translateY(-10px); }
+        }
+
+        #instruction {
+            position: absolute;
+            top: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 1.5em;
+            color: white;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+            z-index: 100;
+        }
+
+        .shape {
+            position: absolute;
+            pointer-events: none;
+            animation: float 3s ease-in-out;
+            font-size: 4em;
+        }
+
+        @keyframes float {
+            0% {
+                transform: translateY(0) rotate(0deg) scale(0);
+                opacity: 1;
+            }
+            50% {
+                transform: translateY(-300px) rotate(180deg) scale(1.5);
+                opacity: 1;
+            }
+            100% {
+                transform: translateY(-600px) rotate(360deg) scale(0.5);
+                opacity: 0;
+            }
+        }
+
+        .character {
+            position: absolute;
+            font-size: 8em;
+            font-weight: bold;
+            color: white;
+            text-shadow: 4px 4px 8px rgba(0,0,0,0.4);
+            pointer-events: none;
+            animation: characterPop 1s ease-out;
+        }
+
+        @keyframes characterPop {
+            0% {
+                transform: scale(0) rotate(0deg);
+                opacity: 0;
+            }
+            50% {
+                transform: scale(1.3) rotate(5deg);
+                opacity: 1;
+            }
+            100% {
+                transform: scale(1) rotate(0deg);
+                opacity: 0;
+            }
+        }
+
+        .color-splash {
+            position: absolute;
+            border-radius: 50%;
+            pointer-events: none;
+            animation: splash 2s ease-out;
+        }
+
+        @keyframes splash {
+            0% {
+                width: 0;
+                height: 0;
+                opacity: 0.8;
+            }
+            50% {
+                opacity: 0.6;
+            }
+            100% {
+                width: 800px;
+                height: 800px;
+                opacity: 0;
+            }
+        }
+
+        #celebration {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            pointer-events: none;
+            z-index: 1000;
+        }
+
+        .star {
+            position: absolute;
+            font-size: 3em;
+            animation: starFall 3s linear;
+        }
+
+        @keyframes starFall {
+            0% {
+                transform: translateY(-100px) rotate(0deg);
+                opacity: 1;
+            }
+            100% {
+                transform: translateY(100vh) rotate(360deg);
+                opacity: 0;
+            }
+        }
+
+        #key-display {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 15em;
+            font-weight: bold;
+            color: white;
+            text-shadow: 8px 8px 16px rgba(0,0,0,0.5);
+            z-index: 50;
+            opacity: 0;
+            transition: opacity 0.1s;
+        }
+
+        .show {
+            opacity: 1 !important;
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <div id="title">🎵 キーボードゲーム 🎵</div>
+        <div id="instruction">キーを押してみてね！</div>
+        <div id="key-display"></div>
+        <div id="celebration"></div>
+    </div>
+
+    <script>
+        // 音声生成用のAudio Context
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+
+        // カラフルな色の配列
+        const colors = [
+            '#FF6B6B', '#4ECDC4', '#45B7D1', '#FFA07A',
+            '#98D8C8', '#F7DC6F', '#BB8FCE', '#85C1E2',
+            '#F8B500', '#00D9FF', '#FF1493', '#00FF7F'
+        ];
+
+        // 絵文字とシンボルの配列
+        const emojis = [
+            '⭐', '🌟', '💖', '🌈', '🎨', '🎵', '🎪', '🎭',
+            '🦋', '🌸', '🌺', '🌻', '🌼', '🍀', '🎈', '🎁',
+            '🐶', '🐱', '🐰', '🐻', '🦁', '🐯', '🐼', '🦊',
+            '🍎', '🍊', '🍋', '🍌', '🍉', '🍇', '🍓', '🍒'
+        ];
+
+        let keyPressCount = 0;
+
+        // 効果音を生成する関数
+        function playSound(frequency, duration = 0.3) {
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+
+            oscillator.frequency.value = frequency;
+            oscillator.type = 'sine';
+
+            gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + duration);
+
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + duration);
+        }
+
+        // ランダムな音階を生成
+        function getRandomNote() {
+            const notes = [261.63, 293.66, 329.63, 349.23, 392.00, 440.00, 493.88, 523.25];
+            return notes[Math.floor(Math.random() * notes.length)];
+        }
+
+        // カラフルな背景変更
+        function changeBackground() {
+            const color1 = colors[Math.floor(Math.random() * colors.length)];
+            const color2 = colors[Math.floor(Math.random() * colors.length)];
+            document.body.style.background = `linear-gradient(135deg, ${color1} 0%, ${color2} 100%)`;
+        }
+
+        // カラースプラッシュ効果
+        function createColorSplash(x, y) {
+            const splash = document.createElement('div');
+            splash.className = 'color-splash';
+            splash.style.left = (x - 400) + 'px';
+            splash.style.top = (y - 400) + 'px';
+            splash.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+            document.getElementById('game-container').appendChild(splash);
+
+            setTimeout(() => splash.remove(), 2000);
+        }
+
+        // 形やシンボルをアニメーション
+        function createShape(x, y) {
+            const shape = document.createElement('div');
+            shape.className = 'shape';
+            shape.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+            shape.style.left = x + 'px';
+            shape.style.top = y + 'px';
+            document.getElementById('game-container').appendChild(shape);
+
+            setTimeout(() => shape.remove(), 3000);
+        }
+
+        // 押されたキーを大きく表示
+        function showCharacter(char) {
+            const keyDisplay = document.getElementById('key-display');
+            keyDisplay.textContent = char;
+            keyDisplay.classList.add('show');
+
+            setTimeout(() => {
+                keyDisplay.classList.remove('show');
+            }, 800);
+        }
+
+        // お祝いアニメーション（10回押すごと）
+        function celebrate() {
+            const celebration = document.getElementById('celebration');
+
+            for (let i = 0; i < 20; i++) {
+                setTimeout(() => {
+                    const star = document.createElement('div');
+                    star.className = 'star';
+                    star.textContent = ['⭐', '🌟', '✨', '💫'][Math.floor(Math.random() * 4)];
+                    star.style.left = Math.random() * window.innerWidth + 'px';
+                    star.style.top = '-100px';
+                    celebration.appendChild(star);
+
+                    setTimeout(() => star.remove(), 3000);
+                }, i * 100);
+            }
+
+            // 特別な音を再生
+            playSound(523.25, 0.2);
+            setTimeout(() => playSound(659.25, 0.2), 100);
+            setTimeout(() => playSound(783.99, 0.4), 200);
+        }
+
+        // キーボードイベント
+        document.addEventListener('keydown', (e) => {
+            e.preventDefault(); // デフォルトの動作を防ぐ
+
+            // Audio Contextの初期化（最初のクリックで必要）
+            if (audioContext.state === 'suspended') {
+                audioContext.resume();
+            }
+
+            keyPressCount++;
+
+            // ランダムな位置を生成
+            const x = Math.random() * (window.innerWidth - 100);
+            const y = Math.random() * (window.innerHeight - 100);
+
+            // 効果音を再生
+            playSound(getRandomNote(), 0.3);
+
+            // 視覚効果を追加
+            createShape(x, y);
+            createColorSplash(x, y);
+
+            // 押されたキーを表示
+            const displayChar = e.key.length === 1 ? e.key.toUpperCase() : emojis[Math.floor(Math.random() * emojis.length)];
+            showCharacter(displayChar);
+
+            // 10回押すごとに背景変更
+            if (keyPressCount % 5 === 0) {
+                changeBackground();
+            }
+
+            // 10回押すごとにお祝い
+            if (keyPressCount % 10 === 0) {
+                celebrate();
+            }
+        });
+
+        // マウスクリック・タッチイベントも対応
+        document.addEventListener('click', (e) => {
+            if (audioContext.state === 'suspended') {
+                audioContext.resume();
+            }
+
+            playSound(getRandomNote(), 0.3);
+            createShape(e.clientX, e.clientY);
+            createColorSplash(e.clientX, e.clientY);
+            showCharacter(emojis[Math.floor(Math.random() * emojis.length)]);
+
+            keyPressCount++;
+            if (keyPressCount % 5 === 0) {
+                changeBackground();
+            }
+            if (keyPressCount % 10 === 0) {
+                celebrate();
+            }
+        });
+
+        // ページ離脱の確認（誤操作防止）
+        window.addEventListener('beforeunload', (e) => {
+            e.preventDefault();
+            e.returnValue = '';
+        });
+
+        // 初期メッセージ
+        console.log('🎵 赤ちゃんキーボードゲームへようこそ！キーを押して楽しんでね！ 🎵');
+    </script>
+</body>
+</html>
